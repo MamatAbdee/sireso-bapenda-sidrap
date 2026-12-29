@@ -1,0 +1,1428 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>SI-RESO · Bapenda Kab. Sidenreng Rappang</title>
+
+  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Bootstrap 5.3 CSS & Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <!-- Google Identity Services (Opsional jika GOOGLE_CLIENT_ID diaktifkan) -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  <!-- Custom Sidenreng Treasury Stylesheet -->
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- Toast Notification Stack -->
+  <div id="toastWrap" class="toast-wrap" aria-live="polite"></div>
+
+  <!-- Non-blocking Top Progress Bar + Subtle Spinner for Mutations -->
+  <div id="topProgressBar" class="top-progress-bar d-none"></div>
+  <div id="loadingOverlay" class="loading-overlay d-none">
+    <div class="loading-box">
+      <div class="spinner-border spinner-border-sm text-success" role="status"></div>
+      <span id="loadingText">Menyinkronkan data...</span>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- W-01: AUTH GATE / LOGIN BENDAHARA BARANG                               -->
+  <!-- ====================================================================== -->
+  <div id="authGate" class="auth-gate">
+    <div class="auth-card">
+      <div class="auth-logo-wrap">
+        <div class="auth-logo-badge">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2L3 9L12 22L21 9L12 2Z" stroke="#F5B700" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M3 9H21M8.5 9L12 22L15.5 9M12 2L8.5 9M12 2L15.5 9" stroke="#F5B700" stroke-width="1.5" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <h1 class="auth-title">SI-RESO — BAPENDA SIDRAP</h1>
+        <p class="auth-subtitle">Sistem Informasi Retribusi Elektronik dan Stok Online</p>
+      </div>
+
+      <!-- Alert penolakan akses / error login -->
+      <div id="authAlertBox" class="auth-alert d-none">
+        <i class="bi bi-shield-x"></i>
+        <div id="authAlertText">Akses ditolak. Akun Google Anda tidak terdaftar sebagai Bendahara Barang Bapenda Kab. Sidenreng Rappang.</div>
+      </div>
+
+      <!-- Form Login Bendahara (Hash + Salt via Script Properties) -->
+      <form id="loginForm" class="auth-form">
+        <div class="mb-3">
+          <label class="form-label" for="loginUsername">Username Bendahara</label>
+          <input type="text" id="loginUsername" class="form-control" value="bendahara" required autocomplete="username">
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="loginPassword">Kata Sandi Akses</label>
+          <div class="input-group">
+            <input type="password" id="loginPassword" class="form-control" placeholder="Masukkan kata sandi..." required autocomplete="current-password">
+            <button type="button" class="btn btn-outline-secondary" id="togglePassBtn" title="Tampilkan/sembunyikan sandi">
+              <i class="bi bi-eye"></i>
+            </button>
+          </div>
+        </div>
+        <button type="submit" class="btn-brand w-100 justify-content-center mb-2">
+          <i class="bi bi-shield-lock"></i> Masuk ke Dasbor SIRESO
+        </button>
+      </form>
+
+      <!-- Google Sign-In Container (Otomatis muncul jika GOOGLE_CLIENT_ID aktif di server) -->
+      <div id="googleSignInWrap" class="d-none mt-3">
+        <div class="auth-divider"><span>atau masuk dengan akun Google terdaftar</span></div>
+        <div id="googleBtnContainer" class="d-flex justify-content-center mt-2"></div>
+      </div>
+
+      <!-- Pengaturan URL Endpoint Cepat (Jika config.js belum diisi) -->
+      <div id="endpointWarningBox" class="auth-warn d-none mt-3">
+        <i class="bi bi-exclamation-triangle"></i>
+        <div>
+          <strong>URL API GAS belum diatur.</strong> Isi <code>GAS_URL</code> di <code>js/config.js</code> atau tempel sementara di bawah:
+          <div class="d-flex gap-2 mt-2">
+            <input type="url" id="quickGasUrlInput" class="form-control form-control-sm" placeholder="https://script.google.com/macros/s/.../exec">
+            <button type="button" id="saveQuickGasUrlBtn" class="btn-soft btn-sm">Simpan</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="auth-footer-note">
+        <i class="bi bi-shield-check"></i> Akses tercatat pada Log Audit Keamanan · Kab. Sidenreng Rappang
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- MAIN APP SHELL (W-02 s.d. W-15)                                        -->
+  <!-- ====================================================================== -->
+  <div id="appShell" class="app-shell d-none">
+    <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+
+    <!-- SIDEBAR -->
+    <aside id="appSidebar" class="app-sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-logo-mark">
+          <svg width="36" height="36" viewBox="0 0 38 38" fill="none">
+            <rect width="38" height="38" rx="11" fill="rgba(255,255,255,0.09)" stroke="rgba(245,183,0,0.35)"/>
+            <path d="M19 7L9 13.5L19 20L29 13.5L19 7Z" fill="#F5B700"/>
+            <path d="M9 19L19 25.5L29 19" stroke="#34D399" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M9 24.5L19 31L29 24.5" stroke="#10B981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title" id="sidebarBrandTitle">SI-RESO</div>
+          <div class="brand-subtitle" id="sidebarBrandSub">BAPENDA SIDRAP</div>
+        </div>
+      </div>
+
+      <div class="sidebar-groups">
+        <div class="nav-group-label">Utama</div>
+        <ul class="sidebar-nav">
+          <li><button class="sidebar-link active" data-section="ringkasan"><i class="bi bi-grid-1x2"></i><span>Ringkasan</span></button></li>
+          <li><button class="sidebar-link" data-section="persediaan"><i class="bi bi-box-seam"></i><span>Persediaan</span></button></li>
+          <li><button class="sidebar-link" data-section="saldo-awal"><i class="bi bi-layers"></i><span>Saldo awal</span><span class="sidebar-badge" id="navSaldoAwalBadge">26</span></button></li>
+        </ul>
+
+        <div class="nav-group-label">Transaksi</div>
+        <ul class="sidebar-nav">
+          <li><button class="sidebar-link" data-section="barang-masuk"><i class="bi bi-box-arrow-in-down"></i><span>Barang masuk</span></button></li>
+          <li><button class="sidebar-link" data-section="permintaan"><i class="bi bi-file-earmark-text"></i><span>Permintaan</span><span class="sidebar-badge d-none" id="navSpbbBadge">0</span></button></li>
+          <li><button class="sidebar-link" data-section="penyerahan"><i class="bi bi-box-arrow-up-right"></i><span>Penyerahan</span></button></li>
+          <li><button class="sidebar-link" data-section="pengembalian"><i class="bi bi-arrow-return-left"></i><span>Pengembalian</span></button></li>
+        </ul>
+
+        <div class="nav-group-label">Pemantauan</div>
+        <ul class="sidebar-nav">
+          <li><button class="sidebar-link" data-section="monitoring-opd"><i class="bi bi-bar-chart-line"></i><span>Monitoring OPD</span></button></li>
+          <li><button class="sidebar-link" data-section="setoran"><i class="bi bi-wallet2"></i><span>Setoran</span></button></li>
+          <li><button class="sidebar-link" data-section="opname"><i class="bi bi-clipboard-check"></i><span>Opname</span></button></li>
+        </ul>
+
+        <div class="nav-group-label">Lainnya</div>
+        <ul class="sidebar-nav">
+          <li><button class="sidebar-link" data-section="laporan"><i class="bi bi-file-earmark-spreadsheet"></i><span>Laporan</span></button></li>
+          <li><button class="sidebar-link" data-section="master"><i class="bi bi-tags"></i><span>Master tarif</span></button></li>
+          <li><button class="sidebar-link" data-section="pengaturan"><i class="bi bi-gear"></i><span>Pengaturan</span></button></li>
+        </ul>
+      </div>
+
+      <!-- Ilustrasi Rumah Panggung Adat Bugis Sidrap & Pohon Kelapa -->
+      <div class="sidebar-heritage">
+        <svg viewBox="0 0 220 96" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Pohon Kelapa Kiri -->
+          <path d="M32 88 C33 68, 35 54, 34 38" stroke="#A7F3D0" stroke-width="1.5" stroke-linecap="round"/>
+          <path d="M34 38 C24 33, 15 36, 11 43 M34 38 C23 39, 17 45, 16 52 M34 38 C32 28, 25 24, 18 26 M34 38 C43 32, 51 35, 55 41 M34 38 C44 39, 49 45, 48 51" stroke="#A7F3D0" stroke-width="1.3" stroke-linecap="round"/>
+          <!-- Pohon Kelapa Kanan -->
+          <path d="M188 88 C187 68, 185 54, 186 38" stroke="#A7F3D0" stroke-width="1.5" stroke-linecap="round"/>
+          <path d="M186 38 C176 33, 167 36, 163 43 M186 38 C175 39, 169 45, 168 52 M186 38 C188 28, 195 24, 202 26 M186 38 C196 32, 204 35, 208 41 M186 38 C196 39, 201 45, 200 51" stroke="#A7F3D0" stroke-width="1.3" stroke-linecap="round"/>
+          <!-- Rumah Panggung Adat Bugis -->
+          <path d="M62 44 L110 20 L158 44 Z" stroke="#A7F3D0" stroke-width="1.5" stroke-linejoin="round"/>
+          <path d="M72 44 H148 V68 H72 Z" stroke="#A7F3D0" stroke-width="1.4"/>
+          <rect x="82" y="50" width="12" height="10" rx="1" stroke="#A7F3D0" stroke-width="1.2"/>
+          <rect x="104" y="50" width="12" height="18" rx="1" stroke="#A7F3D0" stroke-width="1.2"/>
+          <rect x="126" y="50" width="12" height="10" rx="1" stroke="#A7F3D0" stroke-width="1.2"/>
+          <!-- Tiang Panggung -->
+          <line x1="76" y1="68" x2="76" y2="88" stroke="#A7F3D0" stroke-width="1.4"/>
+          <line x1="98" y1="68" x2="98" y2="88" stroke="#A7F3D0" stroke-width="1.4"/>
+          <line x1="122" y1="68" x2="122" y2="88" stroke="#A7F3D0" stroke-width="1.4"/>
+          <line x1="144" y1="68" x2="144" y2="88" stroke="#A7F3D0" stroke-width="1.4"/>
+          <line x1="14" y1="88" x2="206" y2="88" stroke="#A7F3D0" stroke-width="1.2" stroke-linecap="round"/>
+        </svg>
+        <div class="sidebar-heritage-text">Kab. Sidenreng Rappang</div>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <div class="app-main">
+      <!-- Sticky Topbar -->
+      <header class="app-topbar">
+        <div class="topbar-left">
+          <button id="sidebarToggleBtn" class="icon-btn" title="Buka/Tutup Menu">
+            <i class="bi bi-layout-sidebar"></i>
+          </button>
+          <div class="breadcrumb-nav">
+            <span>Bapenda Sidrap</span>
+            <i class="bi bi-chevron-right" style="font-size:11px;"></i>
+            <span class="crumb-active" id="topbarBreadcrumb">Dasbor</span>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <span id="syncStatusPill" class="status-pill status-ok d-none d-sm-inline-flex" title="Status Sinkronisasi REST API">
+            <i class="bi bi-lightning-charge-fill"></i> <span id="syncLatencyText">Siap</span>
+          </span>
+
+          <div class="dropdown">
+            <button class="icon-btn" data-bs-toggle="dropdown" title="Notifikasi Sistem">
+              <i class="bi bi-bell"></i>
+              <span id="notifDot" class="notif-dot d-none"></span>
+            </button>
+            <div class="dropdown-menu dropdown-menu-end p-3 shadow-lg border-0" style="min-width:290px; border-radius:16px;">
+              <div class="fw-bold mb-2" style="font-size:13px;">Ringkasan Tugas Harian</div>
+              <div id="notifDropdownBody" class="d-flex flex-column gap-2" style="font-size:12.5px;"></div>
+            </div>
+          </div>
+
+          <button id="themeToggleBtn" class="icon-btn" title="Ganti Tema Terang/Gelap">
+            <i id="themeIcon" class="bi bi-moon-stars"></i>
+          </button>
+
+          <div class="dropdown">
+            <button class="user-chip border-1" data-bs-toggle="dropdown" style="cursor:pointer;">
+              <div class="user-avatar">BB</div>
+              <div class="user-meta-wrap text-start">
+                <div class="user-meta-name" id="topUserName">Bendahara Barang</div>
+                <div class="user-meta-sub" id="topUserSub">Bapenda Sidrap</div>
+              </div>
+              <i class="bi bi-chevron-down text-muted ms-1" style="font-size:11px;"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 p-2" style="border-radius:14px;">
+              <li><button class="dropdown-item rounded-3" id="forceRefreshBtn"><i class="bi bi-arrow-clockwise me-2"></i>Segarkan Data Server</button></li>
+              <li><hr class="dropdown-divider"></li>
+              <li><button class="dropdown-item rounded-3 text-danger" id="logoutBtn"><i class="bi bi-box-arrow-right me-2"></i>Keluar Sesi</button></li>
+            </ul>
+          </div>
+        </div>
+      </header>
+
+      <!-- SPA VIEWPORT -->
+      <main class="app-content">
+
+        <!-- ================================================================ -->
+        <!-- SECTION 1: RINGKASAN PERSEDIAAN (W-02 DASHBOARD)                 -->
+        <!-- ================================================================ -->
+        <section id="sec-ringkasan" class="app-section">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Ringkasan persediaan</h1>
+              <div class="page-subtitle" id="dashSubtitle">Buku 2027 · Memuat status saldo awal...</div>
+            </div>
+            <div class="header-controls">
+              <div class="control-pill">
+                <i class="bi bi-calendar3 text-success"></i>
+                <select id="filterTahunSelect">
+                  <option value="2027">Buku 2027</option>
+                  <option value="2026">Buku 2026</option>
+                  <option value="2028">Buku 2028</option>
+                </select>
+              </div>
+              <div class="control-pill">
+                <select id="filterRentangSelect">
+                  <option value="ALL">Setahun penuh</option>
+                  <option value="Q1">Triwulan I (Jan–Mar)</option>
+                  <option value="Q2">Triwulan II (Apr–Jun)</option>
+                  <option value="Q3">Triwulan III (Jul–Sep)</option>
+                  <option value="Q4">Triwulan IV (Okt–Des)</option>
+                </select>
+              </div>
+              <button class="btn-brand" id="openQuickTxBtn">
+                <i class="bi bi-plus-lg"></i> Transaksi baru
+              </button>
+            </div>
+          </div>
+
+          <!-- 4 KPI Cards -->
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-icon-box kpi-icon-blue"><i class="bi bi-layers"></i></div>
+              <div>
+                <div class="kpi-label">Saldo awal</div>
+                <div class="kpi-value" id="kpiSaldoAwalBlok">0 <span>blok</span></div>
+                <div class="kpi-sub" id="kpiSaldoAwalNilai">Rp0</div>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-icon-box kpi-icon-green"><i class="bi bi-box-arrow-in-down"></i></div>
+              <div>
+                <div class="kpi-label">Barang masuk</div>
+                <div class="kpi-value" id="kpiMasukBlok">0 <span>blok</span></div>
+                <div class="kpi-sub" id="kpiMasukNilai">Rp0</div>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-icon-box kpi-icon-gold"><i class="bi bi-box-arrow-up-right"></i></div>
+              <div>
+                <div class="kpi-label">Barang keluar</div>
+                <div class="kpi-value" id="kpiKeluarBlok">0 <span>blok</span></div>
+                <div class="kpi-sub" id="kpiKeluarNilai">Rp0</div>
+              </div>
+            </div>
+            <div class="kpi-card kpi-card-hero">
+              <div class="kpi-icon-box"><i class="bi bi-boxes"></i></div>
+              <div>
+                <div class="kpi-label">Saldo akhir</div>
+                <div class="kpi-value" id="kpiSaldoAkhirBlok">0 <span>blok</span></div>
+                <div class="kpi-sub" id="kpiSaldoAkhirNilai">Rp0</div>
+              </div>
+              <svg class="hero-wave-svg" viewBox="0 0 200 120" fill="none">
+                <path d="M0 95 C45 65, 95 110, 200 45 M0 108 C55 78, 105 120, 200 62 M20 120 C75 90, 125 125, 200 78" stroke="#6EE7B7" stroke-width="1.5"/>
+              </svg>
+            </div>
+          </div>
+
+          <!-- 2 Charts Row -->
+          <div class="charts-grid">
+            <div class="surface-card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Pergerakan stok</h2>
+                  <div class="chart-legend-inline mt-1">
+                    <span><span class="legend-dot" style="background:#0D8A5A;"></span>Barang masuk</span>
+                    <span><span class="legend-dot" style="background:#EAB308;"></span>Barang keluar</span>
+                  </div>
+                </div>
+                <div class="text-end">
+                  <div class="control-pill" style="height:34px; font-size:12px;">
+                    <select id="chartMoveMode">
+                      <option value="BOTH">Masuk & keluar</option>
+                      <option value="IN">Masuk saja</option>
+                      <option value="OUT">Keluar saja</option>
+                    </select>
+                  </div>
+                  <div class="card-subtitle mt-1">Dalam blok</div>
+                </div>
+              </div>
+              <div class="chart-box">
+                <canvas id="stockMovementChart"></canvas>
+              </div>
+            </div>
+
+            <div class="surface-card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Komposisi persediaan</h2>
+                  <div class="card-subtitle">Saldo akhir per kelompok</div>
+                </div>
+              </div>
+              <div class="donut-wrap">
+                <div class="donut-canvas-box">
+                  <canvas id="compositionDonutChart"></canvas>
+                  <div class="donut-center">
+                    <div class="donut-center-num" id="donutTotalNum">0</div>
+                    <div class="donut-center-lbl">Blok</div>
+                  </div>
+                </div>
+                <div class="donut-legend" id="donutLegendList"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Smart Insight Strip -->
+          <div class="insight-strip" id="smartInsightStrip">
+            <i class="bi bi-stars"></i>
+            <span id="smartInsightText">Memuat analisis otomatis persediaan...</span>
+          </div>
+
+          <!-- Rincian Persediaan Table -->
+          <div class="surface-card">
+            <div class="card-head">
+              <div class="d-flex align-items-center gap-2">
+                <h2 class="card-title">Rincian persediaan</h2>
+                <span class="count-badge" id="dashTableCount">26</span>
+              </div>
+              <div class="table-toolbar">
+                <div class="search-input-wrap">
+                  <i class="bi bi-search"></i>
+                  <input type="text" id="dashSearchInput" class="search-input" placeholder="Cari benda berharga...">
+                </div>
+                <div class="control-pill" style="height:38px;">
+                  <select id="dashKelompokFilter">
+                    <option value="ALL">Semua kelompok</option>
+                    <option value="Pasar">Pasar</option>
+                    <option value="Parkir khusus">Parkir khusus</option>
+                    <option value="Parkir tepi jalan">Parkir tepi jalan</option>
+                    <option value="Wisata">Wisata</option>
+                    <option value="Kebersihan">Kebersihan</option>
+                  </select>
+                </div>
+                <button class="icon-btn" id="dashDownloadCsvBtn" title="Unduh Rincian Persediaan (Excel/CSV)">
+                  <i class="bi bi-download"></i>
+                </button>
+              </div>
+            </div>
+            <div class="table-responsive-custom">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Benda berharga</th>
+                    <th class="text-end">Saldo awal</th>
+                    <th class="text-end">Masuk</th>
+                    <th class="text-end">Keluar</th>
+                    <th class="text-end">Saldo akhir</th>
+                    <th class="text-end">Nilai akhir</th>
+                    <th style="width:40px;"></th>
+                  </tr>
+                </thead>
+                <tbody id="dashInventoryTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- SECTION 2: PERSEDIAAN & KARTU STOK (W-03)                        -->
+        <!-- ================================================================ -->
+        <section id="sec-persediaan" class="app-section d-none">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Persediaan & Kartu Stok</h1>
+              <div class="page-subtitle">Klik baris jenis karcis untuk membuka riwayat mutasi nomor seri (Kartu Stok)</div>
+            </div>
+            <div class="header-controls">
+              <button class="btn-soft" id="exportPersediaanCsvBtn"><i class="bi bi-file-earmark-excel"></i> Unduh Excel/CSV</button>
+            </div>
+          </div>
+          <div class="surface-card">
+            <div class="card-head">
+              <div class="search-input-wrap">
+                <i class="bi bi-search"></i>
+                <input type="text" id="persediaanSearchInput" class="search-input" placeholder="Cari kode atau nama karcis...">
+              </div>
+              <div class="control-pill" style="height:38px;">
+                <select id="persediaanKelompokFilter">
+                  <option value="ALL">Semua kelompok</option>
+                  <option value="Pasar">Pasar</option>
+                  <option value="Parkir khusus">Parkir khusus</option>
+                  <option value="Parkir tepi jalan">Parkir tepi jalan</option>
+                  <option value="Wisata">Wisata</option>
+                  <option value="Kebersihan">Kebersihan</option>
+                </select>
+              </div>
+            </div>
+            <div class="table-responsive-custom">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Benda berharga</th>
+                    <th>Kelompok</th>
+                    <th class="text-end">Tarif / Lbr</th>
+                    <th>Seri Tertinggi</th>
+                    <th class="text-end">Stok Akhir</th>
+                    <th class="text-end">Nilai Persediaan</th>
+                    <th>Status Awal</th>
+                    <th class="text-end">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="persediaanTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- SECTION 3: SALDO AWAL & BUKA BUKU (W-04)                         -->
+        <!-- ================================================================ -->
+        <section id="sec-saldo-awal" class="app-section d-none">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Saldo Awal & Buka Buku</h1>
+              <div class="page-subtitle">Cocokkan 26 jenis karcis dengan stok fisik, rentang seri, dan harga arsip sebelum konfirmasi</div>
+            </div>
+          </div>
+          <div class="surface-card mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="fw-bold">Progres Konfirmasi Saldo Awal</span>
+              <span class="fw-bold text-success" id="saldoAwalProgressText">0 / 26 Terkonfirmasi</span>
+            </div>
+            <div class="progress" style="height:10px; border-radius:999px; background:var(--bg-subtle);">
+              <div id="saldoAwalProgressBar" class="progress-bar bg-success" style="width:0%; border-radius:999px;"></div>
+            </div>
+          </div>
+          <div class="surface-card">
+            <div class="card-head">
+              <div class="btn-group" role="group">
+                <button class="btn-soft active-filter" data-sa-filter="ALL">Semua</button>
+                <button class="btn-soft" data-sa-filter="Belum">Belum Dikonfirmasi</button>
+                <button class="btn-soft" data-sa-filter="Terkonfirmasi">Terkonfirmasi</button>
+              </div>
+            </div>
+            <div class="table-responsive-custom">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Jenis Karcis</th>
+                    <th class="text-end">Blok</th>
+                    <th class="text-end">Lembar</th>
+                    <th>Rentang Seri</th>
+                    <th class="text-end">Harga / Blok</th>
+                    <th class="text-end">Nilai Persediaan</th>
+                    <th>Status</th>
+                    <th class="text-end">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="saldoAwalTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- SECTION 4: BARANG MASUK (W-05)                                   -->
+        <!-- ================================================================ -->
+        <section id="sec-barang-masuk" class="app-section d-none">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Barang Masuk (Penerimaan Gudang)</h1>
+              <div class="page-subtitle">Nomor seri lanjutan otomatis dari seri tertinggi per jenis & penyimpanan harga beli per batch</div>
+            </div>
+          </div>
+          <div class="row g-3">
+            <div class="col-lg-5">
+              <div class="surface-card">
+                <h2 class="card-title mb-3"><i class="bi bi-box-arrow-in-down text-success"></i> Catat Penerimaan Baru</h2>
+                <form id="formBarangMasuk">
+                  <div class="mb-3">
+                    <label class="form-label">Jenis Karcis</label>
+                    <select id="bmKodeBenda" class="form-select" required></select>
+                    <div class="item-meta mt-1" id="bmLastSerialHint">Seri tertinggi sebelumnya: 0000000</div>
+                  </div>
+                  <div class="row g-2 mb-3">
+                    <div class="col-6">
+                      <label class="form-label">Tanggal Masuk</label>
+                      <input type="date" id="bmTglMasuk" class="form-control" required>
+                    </div>
+                    <div class="col-6">
+                      <label class="form-label">No. Bukti Masuk</label>
+                      <input type="text" id="bmNoBukti" class="form-control" placeholder="BM/2027/001" required>
+                    </div>
+                  </div>
+                  <div class="row g-2 mb-3">
+                    <div class="col-6">
+                      <label class="form-label">Jumlah Blok</label>
+                      <input type="number" id="bmJumlahBlok" class="form-control" min="1" placeholder="0" required>
+                      <div class="item-meta mt-1" id="bmLembarHint">= 0 lembar</div>
+                    </div>
+                    <div class="col-6">
+                      <label class="form-label">Harga Beli / Blok (Rp)</label>
+                      <input type="number" id="bmHargaBlok" class="form-control" min="0" placeholder="0" required>
+                    </div>
+                  </div>
+                  <div class="row g-2 mb-3">
+                    <div class="col-6">
+                      <label class="form-label">Seri Awal (Teks)</label>
+                      <input type="text" id="bmSeriAwal" class="form-control mono-serial" placeholder="0000001" required>
+                    </div>
+                    <div class="col-6">
+                      <label class="form-label">Seri Akhir (Teks)</label>
+                      <input type="text" id="bmSeriAkhir" class="form-control mono-serial" placeholder="0001000" required>
+                    </div>
+                  </div>
+                  <div class="p-3 rounded-3 mb-3" style="background:var(--bg-subtle); border:1px solid var(--border-color);">
+                    <div class="d-flex justify-content-between">
+                      <span class="text-muted fw-semibold">Total Nilai Pengadaan</span>
+                      <span class="fw-bold text-success" id="bmTotalNilaiPreview">Rp0</span>
+                    </div>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">Keterangan</label>
+                    <input type="text" id="bmKeterangan" class="form-control" placeholder="Mis. Pengadaan APBD Tahap I">
+                  </div>
+                  <button type="submit" class="btn-brand w-100 justify-content-center">
+                    <i class="bi bi-check2-circle"></i> Simpan Barang Masuk
+                  </button>
+                </form>
+              </div>
+            </div>
+            <div class="col-lg-7">
+              <div class="surface-card">
+                <div class="card-head">
+                  <h2 class="card-title">Riwayat Batch Masuk</h2>
+                  <span class="count-badge" id="bmCountBadge">0</span>
+                </div>
+                <div class="table-responsive-custom">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>Tanggal & Bukti</th>
+                        <th>Jenis Karcis</th>
+                        <th>Rentang Seri</th>
+                        <th class="text-end">Masuk / Sisa</th>
+                        <th class="text-end">Nilai Pengadaan</th>
+                      </tr>
+                    </thead>
+                    <tbody id="barangMasukTbody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- SECTION 5: PERMINTAAN — SPBB DPD II-57 (W-06)                    -->
+        <!-- ================================================================ -->
+        <section id="sec-permintaan" class="app-section d-none">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Permintaan — SPBB • DPD II-57</h1>
+              <div class="page-subtitle">Kelola Surat Permintaan Benda Berharga dari Koordinator OPD</div>
+            </div>
+            <button class="btn-brand" id="openNewSpbbModalBtn"><i class="bi bi-plus-lg"></i> Catat Permintaan</button>
+          </div>
+          <div class="insight-strip" style="background:var(--accent-gold-soft); border-color:rgba(245,183,0,0.35);">
+            <i class="bi bi-info-circle-fill" style="color:#B45309;"></i>
+            <span><strong>Penting:</strong> Tahap permintaan &amp; persetujuan SPBB <strong>belum memotong saldo gudang</strong>. Stok hanya berkurang saat Penyerahan (BPPBBS/K) dikonfirmasi.</span>
+          </div>
+          <div class="surface-card">
+            <div class="card-head">
+              <div class="search-input-wrap">
+                <i class="bi bi-search"></i>
+                <input type="text" id="spbbSearchInput" class="search-input" placeholder="Cari No. SPBB atau OPD...">
+              </div>
+            </div>
+            <div class="table-responsive-custom">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>No. SPBB & Tgl</th>
+                    <th>OPD & Koordinator</th>
+                    <th>Jenis Karcis</th>
+                    <th class="text-end">Diminta</th>
+                    <th class="text-end">Disetujui</th>
+                    <th class="text-end">Diserahkan</th>
+                    <th class="text-end">Sisa</th>
+                    <th>Status</th>
+                    <th class="text-end">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="spbbTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- SECTION 6: PENYERAHAN — BPPBBS/K DPD II-58B (W-07)               -->
+        <!-- ================================================================ -->
+        <section id="sec-penyerahan" class="app-section d-none">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Penyerahan — BPPBBS/K • DPD II-58B</h1>
+              <div class="page-subtitle">Konfirmasi serah terima fisik (potong stok 1×), pelacakan harga asal FIFO, dan cetak ulang aman</div>
+            </div>
+          </div>
+          <div class="row g-3">
+            <div class="col-lg-5">
+              <div class="surface-card">
+                <h2 class="card-title mb-3"><i class="bi bi-box-arrow-up-right text-success"></i> Proses Serah Terima</h2>
+                <form id="formPenyerahan">
+                  <div class="mb-3">
+                    <label class="form-label">Pilih SPBB Terbuka (Disetujui / Sebagian)</label>
+                    <select id="srSpbbSelect" class="form-select" required></select>
+                  </div>
+                  <div id="srQuotaInfo" class="p-3 rounded-3 mb-3 d-none" style="background:var(--bg-subtle); border:1px solid var(--border-color); font-size:12.5px;"></div>
+                  <div class="row g-2 mb-3">
+                    <div class="col-6">
+                      <label class="form-label">Tgl Penyerahan</label>
+                      <input type="date" id="srTglSerah" class="form-control" required>
+                    </div>
+                    <div class="col-6">
+                      <label class="form-label">No. Bukti BPPBBS/K</label>
+                      <input type="text" id="srNoBukti" class="form-control" placeholder="Otomatis jika kosong">
+                    </div>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">Jumlah Blok Diserahkan</label>
+                    <input type="number" id="srJumlahBlok" class="form-control" min="1" required>
+                  </div>
+                  <div class="row g-2 mb-3">
+                    <div class="col-6">
+                      <label class="form-label">Seri Awal</label>
+                      <input type="text" id="srSeriAwal" class="form-control mono-serial" placeholder="0000001" required>
+                    </div>
+                    <div class="col-6">
+                      <label class="form-label">Seri Akhir</label>
+                      <input type="text" id="srSeriAkhir" class="form-control mono-serial" placeholder="0000800" required>
+                    </div>
+                  </div>
+                  <button type="submit" class="btn-brand w-100 justify-content-center">
+                    <i class="bi bi-check-all"></i> Konfirmasi Penyerahan (1×)
+                  </button>
+                </form>
+              </div>
+            </div>
+            <div class="col-lg-7">
+              <div class="surface-card">
+                <div class="card-head">
+                  <h2 class="card-title">Riwayat BPPBBS/K</h2>
+                  <span class="count-badge" id="srCountBadge">0</span>
+                </div>
+                <div class="table-responsive-custom">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>Bukti & Tgl</th>
+                        <th>OPD & Jenis</th>
+                        <th>Rentang Seri</th>
+                        <th class="text-end">Blok</th>
+                        <th>Setoran</th>
+                        <th class="text-end">Cetak</th>
+                      </tr>
+                    </thead>
+                    <tbody id="penyerahanTbody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- SECTION 7: PENGEMBALIAN / RETUR (W-08)                           -->
+        <!-- ================================================================ -->
+        <section id="sec-pengembalian" class="app-section d-none">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Pengembalian / Retur Karcis</h1>
+              <div class="page-subtitle">Tertaut ke bukti penyerahan asal, menolak retur ganda, serta memisahkan blok Layak vs Rusak</div>
+            </div>
+          </div>
+          <div class="row g-3">
+            <div class="col-lg-5">
+              <div class="surface-card">
+                <h2 class="card-title mb-3"><i class="bi bi-arrow-return-left text-warning"></i> Catat Retur</h2>
+                <form id="formRetur">
+                  <div class="mb-3">
+                    <label class="form-label">Bukti Penyerahan Asal (BPPBBS/K)</label>
+                    <select id="rtSerahSelect" class="form-select" required></select>
+                    <div id="rtAsalHint" class="item-meta mt-1"></div>
+                  </div>
+                  <div class="row g-2 mb-3">
+                    <div class="col-6">
+                      <label class="form-label">Tanggal Retur</label>
+                      <input type="date" id="rtTglRetur" class="form-control" required>
+                    </div>
+                    <div class="col-6">
+                      <label class="form-label">No. Bukti Retur</label>
+                      <input type="text" id="rtNoBukti" class="form-control" placeholder="Otomatis jika kosong">
+                    </div>
+                  </div>
+                  <div class="row g-2 mb-3">
+                    <div class="col-4">
+                      <label class="form-label">Jml Blok</label>
+                      <input type="number" id="rtJumlahBlok" class="form-control" min="1" required>
+                    </div>
+                    <div class="col-4">
+                      <label class="form-label">Seri Awal</label>
+                      <input type="text" id="rtSeriAwal" class="form-control mono-serial" required>
+                    </div>
+                    <div class="col-4">
+                      <label class="form-label">Seri Akhir</label>
+                      <input type="text" id="rtSeriAkhir" class="form-control mono-serial" required>
+                    </div>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">Kondisi Blok Karcis</label>
+                    <div class="d-flex gap-3">
+                      <label class="form-check p-2 px-3 rounded-3 border flex-fill" style="cursor:pointer;">
+                        <input class="form-check-input" type="radio" name="rtKondisi" value="Layak" checked>
+                        <span class="fw-bold text-success ms-1">Layak</span>
+                        <div class="item-meta">Kembali ke stok harga asal</div>
+                      </label>
+                      <label class="form-check p-2 px-3 rounded-3 border flex-fill" style="cursor:pointer;">
+                        <input class="form-check-input" type="radio" name="rtKondisi" value="Rusak">
+                        <span class="fw-bold text-danger ms-1">Rusak</span>
+                        <div class="item-meta">Dipisah dari stok siap pakai</div>
+                      </label>
+                    </div>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">Catatan / Alasan Retur</label>
+                    <input type="text" id="rtCatatan" class="form-control" placeholder="Mis. Pergantian tarif / cacat cetak">
+                  </div>
+                  <button type="submit" class="btn-brand w-100 justify-content-center">
+                    <i class="bi bi-check2-circle"></i> Simpan Retur
+                  </button>
+                </form>
+              </div>
+            </div>
+            <div class="col-lg-7">
+              <div class="surface-card">
+                <div class="card-head">
+                  <h2 class="card-title">Riwayat Retur</h2>
+                  <span class="count-badge" id="rtCountBadge">0</span>
+                </div>
+                <div class="table-responsive-custom">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>Bukti & Tgl</th>
+                        <th>Bukti Asal & Jenis</th>
+                        <th>Rentang Seri</th>
+                        <th class="text-end">Blok</th>
+                        <th>Kondisi</th>
+                        <th class="text-end">Nilai Retur</th>
+                      </tr>
+                    </thead>
+                    <tbody id="returTbody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- SECTION 8: MONITORING OPD (W-09)                                 -->
+        <!-- ================================================================ -->
+        <section id="sec-monitoring-opd" class="app-section d-none">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Monitoring Distribusi OPD</h1>
+              <div class="page-subtitle">Penyerahan bruto, retur, dan penyerahan bersih per OPD serta koordinator aktif</div>
+            </div>
+            <button class="btn-soft" id="exportOpdCsvBtn"><i class="bi bi-download"></i> Ekspor Rekap OPD</button>
+          </div>
+          <div class="surface-card mb-3">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Penyerahan Bruto vs Retur vs Penyerahan Bersih per OPD</h2>
+                <div class="card-subtitle">Dalam satuan blok utuh</div>
+              </div>
+            </div>
+            <div class="chart-box" style="height:240px;">
+              <canvas id="opdDistributionChart"></canvas>
+            </div>
+          </div>
+          <div class="surface-card">
+            <div class="table-responsive-custom">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Nama OPD</th>
+                    <th>Koordinator Aktif</th>
+                    <th class="text-end">Bruto (Blok)</th>
+                    <th class="text-end">Retur Layak</th>
+                    <th class="text-end">Retur Rusak</th>
+                    <th class="text-end">Bersih (Blok)</th>
+                    <th class="text-end">Nilai Persediaan</th>
+                    <th>Info Setoran</th>
+                  </tr>
+                </thead>
+                <tbody id="opdRekapTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- SECTION 9: SETORAN SUSULAN (W-10)                                -->
+        <!-- ================================================================ -->
+        <section id="sec-setoran" class="app-section d-none">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Informasi Setoran (Pengisian Susulan)</h1>
+              <div class="page-subtitle">Membedakan status "Belum ada data" vs "Belum disetor" tanpa menghambat tutup stok</div>
+            </div>
+          </div>
+          <div class="kpi-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));">
+            <div class="kpi-card">
+              <div class="kpi-icon-box" style="background:var(--bg-subtle); color:var(--text-muted);"><i class="bi bi-question-circle"></i></div>
+              <div>
+                <div class="kpi-label">Belum ada data</div>
+                <div class="kpi-value" id="setoranCountNoData">0</div>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-icon-box kpi-icon-gold"><i class="bi bi-hourglass-split"></i></div>
+              <div>
+                <div class="kpi-label">Belum disetor</div>
+                <div class="kpi-value" id="setoranCountBelum">0</div>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-icon-box kpi-icon-green"><i class="bi bi-check-circle"></i></div>
+              <div>
+                <div class="kpi-label">Sudah disetor</div>
+                <div class="kpi-value" id="setoranCountSudah">0</div>
+              </div>
+            </div>
+          </div>
+          <div class="surface-card">
+            <div class="table-responsive-custom">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>No. BPPBBS/K</th>
+                    <th>OPD & Jenis</th>
+                    <th class="text-end">Nominal Tarif</th>
+                    <th>Status Setoran</th>
+                    <th>Tgl & Bukti Setor</th>
+                    <th class="text-end">Nominal Setor</th>
+                    <th class="text-end">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="setoranTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- SECTION 10: OPNAME & TUTUP PERIODE (W-11)                        -->
+        <!-- ================================================================ -->
+        <section id="sec-opname" class="app-section d-none">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Opname Fisik & Tutup Periode</h1>
+              <div class="page-subtitle">Bandingkan saldo buku terhadap stok fisik gudang sebelum meneruskan saldo ke tahun berikutnya</div>
+            </div>
+            <div class="header-controls">
+              <input type="text" id="opnamePeriodeInput" class="form-control" style="width:130px;" value="2027-12">
+              <input type="date" id="opnameTanggalInput" class="form-control" style="width:160px;">
+              <button class="btn-soft" id="saveOpnameDraftBtn"><i class="bi bi-save"></i> Simpan Draf</button>
+              <button class="btn-brand" id="tutupPeriodeBtn"><i class="bi bi-lock"></i> Tutup Periode &amp; Rollover</button>
+            </div>
+          </div>
+          <div class="surface-card mb-3">
+            <div class="table-responsive-custom">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Jenis Karcis</th>
+                    <th class="text-end">Saldo Buku</th>
+                    <th style="width:130px;" class="text-end">Stok Fisik</th>
+                    <th class="text-end">Selisih</th>
+                    <th>Alasan / Catatan Selisih</th>
+                  </tr>
+                </thead>
+                <tbody id="opnameInputTbody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="surface-card">
+            <h2 class="card-title mb-3">Riwayat Opname &amp; Tutup Periode</h2>
+            <div class="table-responsive-custom">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Periode & Tgl</th>
+                    <th>Kode</th>
+                    <th class="text-end">Saldo Buku</th>
+                    <th class="text-end">Fisik</th>
+                    <th class="text-end">Selisih</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="opnameHistoryTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- SECTION 11: LAPORAN & EKSPOR (W-12)                              -->
+        <!-- ================================================================ -->
+        <section id="sec-laporan" class="app-section d-none">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Laporan Resmi &amp; Ekspor</h1>
+              <div class="page-subtitle">Cetak laporan PDF atau unduh Excel/CSV langsung dari satu sumber data transaksi</div>
+            </div>
+          </div>
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <div class="surface-card h-100 d-flex flex-column justify-content-between">
+                <div>
+                  <h2 class="card-title mb-1"><i class="bi bi-table text-success"></i> Rekap Persediaan 18 Kolom</h2>
+                  <p class="card-subtitle">Rekap lengkap saldo awal, mutasi masuk, penyerahan, retur layak/rusak, saldo akhir, dan nilai persediaan.</p>
+                </div>
+                <div class="d-flex gap-2 mt-3">
+                  <button class="btn-soft" id="dlRekap18CsvBtn"><i class="bi bi-file-earmark-excel"></i> Unduh Excel/CSV</button>
+                  <button class="btn-brand" id="previewRekap18Btn"><i class="bi bi-printer"></i> Pratinjau PDF</button>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="surface-card h-100 d-flex flex-column justify-content-between">
+                <div>
+                  <h2 class="card-title mb-1"><i class="bi bi-card-list text-primary"></i> Kartu Stok per Jenis Karcis</h2>
+                  <p class="card-subtitle">Mutasi kronologis nomor seri dan harga per jenis benda berharga.</p>
+                  <select id="lapJenisSelect" class="form-select mt-2"></select>
+                </div>
+                <div class="d-flex gap-2 mt-3">
+                  <button class="btn-brand" id="previewKartuStokBtn"><i class="bi bi-printer"></i> Pratinjau Kartu Stok</button>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="surface-card h-100 d-flex flex-column justify-content-between">
+                <div>
+                  <h2 class="card-title mb-1"><i class="bi bi-building text-warning"></i> Rekap Penyerahan per OPD</h2>
+                  <p class="card-subtitle">Penyerahan bruto, retur, penyerahan bersih, dan status setoran per koordinator OPD.</p>
+                </div>
+                <div class="d-flex gap-2 mt-3">
+                  <button class="btn-soft" id="dlOpdCsvBtn2"><i class="bi bi-file-earmark-excel"></i> Unduh Excel/CSV</button>
+                  <button class="btn-brand" id="previewRekapOpdBtn"><i class="bi bi-printer"></i> Pratinjau PDF</button>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="surface-card h-100 d-flex flex-column justify-content-between">
+                <div>
+                  <h2 class="card-title mb-1"><i class="bi bi-clipboard-check text-success"></i> Laporan Hasil Opname</h2>
+                  <p class="card-subtitle">Pembandingan saldo buku terhadap stok fisik gudang beserta selisih dan alasan.</p>
+                </div>
+                <div class="d-flex gap-2 mt-3">
+                  <button class="btn-brand" id="previewOpnameBtn"><i class="bi bi-printer"></i> Pratinjau Opname PDF</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- SECTION 12: MASTER TARIF, OPD & PEJABAT (W-13)                   -->
+        <!-- ================================================================ -->
+        <section id="sec-master" class="app-section d-none">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Master Tarif, OPD &amp; Pejabat</h1>
+              <div class="page-subtitle">Kelola 26 jenis karcis retribusi, koordinator OPD aktif, dan pejabat penanda tangan dokumen</div>
+            </div>
+            <button class="btn-brand" id="openMasterModalBtn"><i class="bi bi-plus-lg"></i> Tambah Data</button>
+          </div>
+          <div class="surface-card">
+            <div class="card-head">
+              <div class="btn-group">
+                <button class="btn-soft active-filter" data-master-tab="karcis">Jenis Karcis (26)</button>
+                <button class="btn-soft" data-master-tab="opd">OPD &amp; Koordinator</button>
+                <button class="btn-soft" data-master-tab="pejabat">Pejabat Penanda Tangan</button>
+              </div>
+            </div>
+            <div class="table-responsive-custom" id="masterTableContainer"></div>
+          </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- SECTION 13: PENGATURAN, MIGRASI & LOG AUDIT (W-14)               -->
+        <!-- ================================================================ -->
+        <section id="sec-pengaturan" class="app-section d-none">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Pengaturan, Keamanan &amp; Migrasi</h1>
+              <div class="page-subtitle">Identitas instansi, Script Properties tersamar, migrasi database aman, dan log audit</div>
+            </div>
+          </div>
+
+          <div class="row g-3 mb-3">
+            <!-- Identitas Aplikasi -->
+            <div class="col-lg-6">
+              <div class="surface-card h-100">
+                <h2 class="card-title mb-3"><i class="bi bi-building-gear text-success"></i> Identitas Aplikasi &amp; Instansi</h2>
+                <form id="formAppSettings">
+                  <div class="mb-2">
+                    <label class="form-label">Nama Instansi Lengkap</label>
+                    <input type="text" id="setInstansi" class="form-control" required>
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label">Alamat Kantor (Kop Dokumen)</label>
+                    <textarea id="setAlamat" class="form-control" rows="2"></textarea>
+                  </div>
+                  <div class="row g-2 mb-3">
+                    <div class="col-6">
+                      <label class="form-label">Nama Bendahara Barang</label>
+                      <input type="text" id="setBendaharaNama" class="form-control">
+                    </div>
+                    <div class="col-6">
+                      <label class="form-label">NIP Bendahara Barang</label>
+                      <input type="text" id="setBendaharaNip" class="form-control">
+                    </div>
+                  </div>
+                  <button type="submit" class="btn-brand"><i class="bi bi-save"></i> Simpan Identitas</button>
+                </form>
+              </div>
+            </div>
+
+            <!-- Keamanan & Script Properties (Masking R5/R6) -->
+            <div class="col-lg-6">
+              <div class="surface-card h-100">
+                <h2 class="card-title mb-3"><i class="bi bi-shield-lock text-warning"></i> Keamanan Script Properties</h2>
+                <form id="formRahasia">
+                  <div class="mb-2">
+                    <label class="form-label">Allowlist Email Bendahara (untuk Google OAuth)</label>
+                    <input type="text" id="rahAdminEmail" class="form-control" placeholder="bendahara@sidrapkab.go.id">
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label">Google OAuth Client ID <span id="rahClientIdMask" class="item-meta ms-1"></span></label>
+                    <input type="text" id="rahClientId" class="form-control" placeholder="Kosongkan jika tidak mengubah (isi __HAPUS__ untuk hapus)">
+                  </div>
+                  <div class="row g-2 mb-3">
+                    <div class="col-6">
+                      <label class="form-label">Spreadsheet ID (Read-Only)</label>
+                      <input type="text" id="setSsIdReadonly" class="form-control mono-serial" readonly>
+                    </div>
+                    <div class="col-6">
+                      <label class="form-label">Root Drive ID (Read-Only)</label>
+                      <input type="text" id="setDriveIdReadonly" class="form-control mono-serial" readonly>
+                    </div>
+                  </div>
+                  <button type="submit" class="btn-brand"><i class="bi bi-shield-check"></i> Perbarui Konfigurasi Keamanan</button>
+                </form>
+              </div>
+            </div>
+          </div>
+
+          <!-- Utilitas Migrasi Database (gas-migrasi-database) -->
+          <div class="surface-card mb-3">
+            <h2 class="card-title mb-2"><i class="bi bi-database-up text-primary"></i> Migrasi &amp; Delta-Sync Database Lama (Read-Only Sumber)</h2>
+            <p class="card-subtitle mb-3">Memindahkan data dari Spreadsheet versi lama tanpa menyentuh atau mengubah file sumber (pencocokan nama header &amp; upsert idempoten).</p>
+            <div class="row g-2 align-items-end">
+              <div class="col-md-7">
+                <label class="form-label">ID atau URL Google Spreadsheet Lama</label>
+                <input type="text" id="migrasiSourceInput" class="form-control" placeholder="https://docs.google.com/spreadsheets/d/...">
+              </div>
+              <div class="col-md-5 d-flex gap-2">
+                <button type="button" class="btn-soft flex-fill justify-content-center" id="migrasiScanBtn"><i class="bi bi-search"></i> Pindai (Dry-Run)</button>
+                <button type="button" class="btn-brand flex-fill justify-content-center" id="migrasiRunBtn"><i class="bi bi-cloud-arrow-down"></i> Jalankan Sinkronisasi</button>
+              </div>
+            </div>
+            <div id="migrasiResultBox" class="mt-3 d-none"></div>
+          </div>
+
+          <!-- Log Cetak & Audit Keamanan -->
+          <div class="surface-card">
+            <div class="card-head">
+              <h2 class="card-title">Log Cetak &amp; Audit Keamanan</h2>
+              <span class="status-pill status-muted">READ-ONLY</span>
+            </div>
+            <div class="table-responsive-custom">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Timestamp</th>
+                    <th>Email / Aktor</th>
+                    <th>Aksi</th>
+                    <th>Referensi ID</th>
+                    <th>Detail</th>
+                  </tr>
+                </thead>
+                <tbody id="auditLogTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- DRAWER SLIDE-OVER: KARTU STOK DETAIL (W-03)                            -->
+  <!-- ====================================================================== -->
+  <div class="offcanvas offcanvas-end" tabindex="-1" id="kartuStokDrawer" style="width:min(540px, 95vw);">
+    <div class="offcanvas-header border-bottom">
+      <div>
+        <h5 class="offcanvas-title fw-bold" id="drawerKarcisTitle">Kartu Stok</h5>
+        <div class="item-meta" id="drawerKarcisSub">Mutasi & Nomor Seri</div>
+      </div>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
+    </div>
+    <div class="offcanvas-body">
+      <div id="drawerSummaryPills" class="d-flex flex-wrap gap-2 mb-3"></div>
+      <div class="table-responsive-custom">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Tgl & Bukti</th>
+              <th>Mutasi</th>
+              <th>Seri</th>
+              <th class="text-end">Masuk</th>
+              <th class="text-end">Keluar</th>
+            </tr>
+          </thead>
+          <tbody id="drawerLedgerTbody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="p-3 border-top d-flex justify-content-end gap-2">
+      <button type="button" class="btn-brand" id="drawerPrintBtn"><i class="bi bi-printer"></i> Cetak Kartu Stok</button>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- MODAL PRATINJAU CETAK DOKUMEN RESMI (W-15)                             -->
+  <!-- ====================================================================== -->
+  <div class="modal fade" id="printPreviewModal" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div>
+            <h5 class="modal-title fw-bold" id="previewModalTitle">Pratinjau Dokumen Resmi</h5>
+            <div class="item-meta" id="previewModalSub">Format A4 · Cetak ulang tidak mengurangi saldo gudang</div>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn-soft" id="previewDownloadHtmlBtn"><i class="bi bi-download"></i> Unduh</button>
+            <button type="button" class="btn-brand" id="previewPrintBtn"><i class="bi bi-printer"></i> Cetak / Simpan PDF</button>
+            <button type="button" class="btn-close ms-1" data-bs-dismiss="modal"></button>
+          </div>
+        </div>
+        <div class="modal-body" style="background:var(--bg-subtle);">
+          <div id="previewPrintArea" class="print-doc mx-auto" style="max-width:820px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- MODAL-MODAL AKSI TRANSAKSI & MASTER DATA                              -->
+  <!-- ====================================================================== -->
+  <!-- Modal Konfirmasi Saldo Awal -->
+  <div class="modal fade" id="modalSaldoAwal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold">Konfirmasi Saldo Awal</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <form id="formConfirmSaldoAwal">
+          <div class="modal-body">
+            <input type="hidden" id="saIdSaldo">
+            <div class="p-3 rounded-3 mb-3" style="background:var(--bg-subtle);">
+              <div class="fw-bold" id="saModalKarcisName">-</div>
+              <div class="item-meta" id="saModalKarcisCode">-</div>
+            </div>
+            <div class="row g-2 mb-3">
+              <div class="col-6">
+                <label class="form-label">Jumlah Blok Fisik</label>
+                <input type="number" id="saJumlahBlok" class="form-control" min="0" required>
+              </div>
+              <div class="col-6">
+                <label class="form-label">Harga Beli / Blok (Rp)</label>
+                <input type="number" id="saHargaBlok" class="form-control" min="0" required>
+              </div>
+            </div>
+            <div class="row g-2 mb-3">
+              <div class="col-6">
+                <label class="form-label">Seri Awal (Teks)</label>
+                <input type="text" id="saSeriAwal" class="form-control mono-serial">
+              </div>
+              <div class="col-6">
+                <label class="form-label">Seri Akhir (Teks)</label>
+                <input type="text" id="saSeriAkhir" class="form-control mono-serial">
+              </div>
+            </div>
+            <div class="mb-2">
+              <label class="form-label">Alasan Selisih Arsip (jika ada)</label>
+              <textarea id="saAlasan" class="form-control" rows="2"></textarea>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn-soft" data-bs-dismiss="modal">Batal</button>
+            <button type="submit" class="btn-brand">Konfirmasi Saldo Awal</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Tambah / Setujui SPBB -->
+  <div class="modal fade" id="modalSpbb" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold" id="modalSpbbTitle">Catat Permintaan SPBB</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <form id="formSpbb">
+          <div class="modal-body">
+            <input type="hidden" id="spbbEditId">
+            <div id="spbbCreateFields">
+              <div class="mb-3">
+                <label class="form-label">OPD &amp; Koordinator Aktif</label>
+                <select id="spbbOpdSelect" class="form-select" required></select>
+              </div>
+              <div class="mb-3">
+                <label class="form-label">Jenis Karcis</label>
+                <select id="spbbKarcisSelect" class="form-select" required></select>
+              </div>
+              <div class="row g-2 mb-3">
+                <div class="col-6">
+                  <label class="form-label">Tgl Permintaan</label>
+                  <input type="date" id="spbbTglMinta" class="form-control" required>
+                </div>
+                <div class="col-6">
+                  <label class="form-label">No. SPBB (Opsional)</label>
+                  <input type="text" id="spbbNoInput" class="form-control" placeholder="Otomatis">
+                </div>
+              </div>
+              <div class="mb-3">
+                <label class="form-label">Jumlah Blok Diminta</label>
+                <input type="number" id="spbbBlokDiminta" class="form-control" min="1" required>
+                <div class="item-meta mt-1" id="spbbLembarHint">= 0 lembar</div>
+              </div>
+            </div>
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                <label class="form-label">Tgl Persetujuan</label>
+                <input type="date" id="spbbTglSetuju" class="form-control">
+              </div>
+              <div class="col-6">
+                <label class="form-label">Jumlah Blok Disetujui</label>
+                <input type="number" id="spbbBlokDisetujui" class="form-control" min="0" placeholder="Kosongkan jika menunggu">
+              </div>
+            </div>
+            <div class="mb-2" id="spbbCatatanWrap">
+              <label class="form-label">Catatan</label>
+              <input type="text" id="spbbCatatan" class="form-control">
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn-soft" data-bs-dismiss="modal">Batal</button>
+            <button type="submit" class="btn-brand">Simpan SPBB</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Update Setoran -->
+  <div class="modal fade" id="modalSetoran" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold">Perbarui Informasi Setoran</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <form id="formSetoran">
+          <div class="modal-body">
+            <input type="hidden" id="setoranIdSerah">
+            <div class="mb-3">
+              <label class="form-label">Status Setoran</label>
+              <select id="setoranStatusSelect" class="form-select" required>
+                <option value="Belum ada data">Belum ada data</option>
+                <option value="Belum disetor">Belum disetor</option>
+                <option value="Sudah disetor">Sudah disetor</option>
+              </select>
+            </div>
+            <div class="row g-2 mb-3">
+              <div class="col-6">
+                <label class="form-label">Tanggal Setor</label>
+                <input type="date" id="setoranTglInput" class="form-control">
+              </div>
+              <div class="col-6">
+                <label class="form-label">Nominal Setor (Rp)</label>
+                <input type="number" id="setoranNominalInput" class="form-control" min="0">
+              </div>
+            </div>
+            <div class="mb-2">
+              <label class="form-label">No. Bukti Setoran / STS</label>
+              <input type="text" id="setoranBuktiInput" class="form-control">
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn-soft" data-bs-dismiss="modal">Batal</button>
+            <button type="submit" class="btn-brand">Simpan Setoran</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Master Data CRUD -->
+  <div class="modal fade" id="modalMaster" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold" id="modalMasterTitle">Tambah Master Data</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <form id="formMaster">
+          <div class="modal-body" id="modalMasterBody"></div>
+          <div class="modal-footer">
+            <button type="button" class="btn-soft" data-bs-dismiss="modal">Batal</button>
+            <button type="submit" class="btn-brand">Simpan Data</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Pilih Transaksi Baru (+ Transaksi Baru dari Dasbor) -->
+  <div class="modal fade" id="modalQuickTx" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold">Pilih Jenis Transaksi</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body d-grid gap-2">
+          <button class="btn-soft justify-content-between py-3" data-quick-nav="barang-masuk">
+            <span><i class="bi bi-box-arrow-in-down text-success me-2"></i><strong>Barang Masuk</strong> — Terima stok karcis baru ke gudang</span>
+            <i class="bi bi-chevron-right"></i>
+          </button>
+          <button class="btn-soft justify-content-between py-3" data-quick-nav="permintaan">
+            <span><i class="bi bi-file-earmark-text text-primary me-2"></i><strong>Permintaan (SPBB)</strong> — Catat permintaan OPD (DPD II-57)</span>
+            <i class="bi bi-chevron-right"></i>
+          </button>
+          <button class="btn-soft justify-content-between py-3" data-quick-nav="penyerahan">
+            <span><i class="bi bi-box-arrow-up-right text-warning me-2"></i><strong>Penyerahan (BPPBBS/K)</strong> — Serah terima &amp; potong stok 1×</span>
+            <i class="bi bi-chevron-right"></i>
+          </button>
+          <button class="btn-soft justify-content-between py-3" data-quick-nav="pengembalian">
+            <span><i class="bi bi-arrow-return-left text-danger me-2"></i><strong>Pengembalian / Retur</strong> — Catat retur blok layak/rusak</span>
+            <i class="bi bi-chevron-right"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bootstrap 5.3 JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <!-- Frontend Config, Turbo API Client & App SPA -->
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
