@@ -367,6 +367,7 @@ html, body {
   min-width: 0;
   display: flex;
   flex-direction: column;
+  transition: margin-left 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .app-topbar {
@@ -899,6 +900,11 @@ html, body {
 .print-ttd-space { height: 58px; }
 
 /* Responsive Breakpoints */
+@media (min-width: 992px) {
+  .app-shell.sidebar-collapsed .app-sidebar { transform: translateX(-100%); }
+  .app-shell.sidebar-collapsed .app-main { margin-left: 0; }
+}
+
 @media (max-width: 1199px) {
   .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .charts-grid { grid-template-columns: 1fr; }

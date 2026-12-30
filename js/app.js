@@ -1253,8 +1253,15 @@
   function bindEvents() {
     $('themeToggleBtn').addEventListener('click', toggleTheme);
     $('sidebarToggleBtn').addEventListener('click', () => {
-      $('appSidebar').classList.toggle('open');
-      $('sidebarBackdrop').classList.toggle('show');
+      if (window.innerWidth < 992) {
+        $('appSidebar').classList.toggle('open');
+        $('sidebarBackdrop').classList.toggle('show');
+      } else {
+        $('appShell').classList.toggle('sidebar-collapsed');
+        setTimeout(() => {
+          Object.values(STATE.charts).forEach(ch => { if (ch && typeof ch.resize === 'function') ch.resize(); });
+        }, 260);
+      }
     });
     $('sidebarBackdrop').addEventListener('click', () => {
       $('appSidebar').classList.remove('open');
