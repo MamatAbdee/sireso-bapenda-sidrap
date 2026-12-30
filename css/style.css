@@ -232,24 +232,43 @@ html, body {
 
 .sidebar-brand {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 20px 18px 14px;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 20px 16px 14px;
+}
+
+.brand-logo-mark {
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.brand-text {
+  min-width: 0;
 }
 
 .brand-title {
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 800;
   letter-spacing: 0.4px;
   color: #FFFFFF;
   line-height: 1.1;
 }
 
-.brand-subtitle {
-  font-size: 10px;
+.brand-tagline {
+  font-size: 8.5px;
   font-weight: 600;
-  letter-spacing: 1.1px;
-  color: rgba(209, 250, 229, 0.7);
+  letter-spacing: 0.35px;
+  line-height: 1.3;
+  color: rgba(236, 253, 245, 0.82);
+  text-transform: uppercase;
+  margin-top: 3px;
+}
+
+.brand-subtitle {
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.9px;
+  color: rgba(245, 183, 0, 0.88);
   text-transform: uppercase;
   margin-top: 2px;
 }
@@ -389,10 +408,19 @@ html, body {
   background: rgba(10, 20, 17, 0.88);
 }
 
-.topbar-left, .topbar-right {
+.topbar-left {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
 }
 
 .icon-btn {
@@ -431,14 +459,23 @@ html, body {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13.5px;
+  font-size: 13px;
   color: var(--text-muted);
   font-weight: 500;
+  min-width: 0;
+}
+
+.crumb-app-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .breadcrumb-nav .crumb-active {
   color: var(--text-primary);
   font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .user-chip {
