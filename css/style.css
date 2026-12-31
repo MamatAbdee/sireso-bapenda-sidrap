@@ -622,6 +622,17 @@ html, body {
   color: #FFFFFF;
 }
 
+.btn-soft-danger {
+  color: var(--accent-danger);
+  border-color: rgba(220, 38, 38, 0.25);
+}
+
+.btn-soft-danger:hover {
+  background: var(--accent-danger);
+  border-color: var(--accent-danger);
+  color: #FFFFFF;
+}
+
 /* ============================================================================
  * KPI CARDS & CHARTS
  * ============================================================================ */
@@ -683,13 +694,18 @@ html, body {
 .kpi-card-hero .kpi-value, .kpi-card-hero .kpi-value span { color: #FFFFFF; }
 .kpi-card-hero .kpi-sub { color: rgba(209, 250, 229, 0.85); }
 
+.kpi-card-hero > div {
+  position: relative;
+  z-index: 1;
+}
+
 .hero-wave-svg {
   position: absolute;
-  right: -10px;
-  bottom: -10px;
-  width: 170px;
-  height: 110px;
-  opacity: 0.24;
+  right: -2px;
+  bottom: -4px;
+  width: 128px;
+  height: 112px;
+  opacity: 0.92;
   pointer-events: none;
 }
 

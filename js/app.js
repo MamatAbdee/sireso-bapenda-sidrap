@@ -1169,15 +1169,27 @@
 
     if (STATE.masterTab === 'karcis') {
       box.innerHTML = `<table class="data-table"><thead><tr><th>Kode</th><th>Nama Karcis</th><th>Kelompok</th><th class="text-end">Tarif/Lbr</th><th>Seri Akhir</th><th class="text-end">Aksi</th></tr></thead><tbody>` +
-        d.karcisList.map(k => `<tr><td class="fw-bold">${esc(k.kode_benda)}</td><td>${esc(k.nama_karcis)}</td><td>${esc(k.kelompok)}</td><td class="text-end">${fmtRp(k.tarif_per_lembar)}</td><td><span class="mono-serial">${esc(k.seri_tertinggi_terakhir)}</span></td><td class="text-end"><button class="btn-soft btn-sm" onclick="window.openMasterEdit('karcis','${esc(k.kode_benda)}')">Edit</button></td></tr>`).join('') + `</tbody></table>`;
+        d.karcisList.map(k => `<tr><td class="fw-bold">${esc(k.kode_benda)}</td><td>${esc(k.nama_karcis)}</td><td>${esc(k.kelompok)}</td><td class="text-end">${fmtRp(k.tarif_per_lembar)}</td><td><span class="mono-serial">${esc(k.seri_tertinggi_terakhir)}</span></td><td class="text-end"><div class="d-inline-flex gap-1"><button class="btn-soft btn-sm" onclick="window.openMasterEdit('karcis','${esc(k.kode_benda)}')"><i class="bi bi-pencil"></i> Edit</button><button class="btn-soft btn-soft-danger btn-sm" onclick="window.deleteMasterItem('karcis','${esc(k.kode_benda)}','${esc(k.nama_karcis)}')" title="Hapus Jenis Karcis"><i class="bi bi-trash"></i> Hapus</button></div></td></tr>`).join('') + `</tbody></table>`;
     } else if (STATE.masterTab === 'opd') {
       box.innerHTML = `<table class="data-table"><thead><tr><th>ID</th><th>Nama OPD</th><th>Koordinator Aktif</th><th>NIP</th><th class="text-end">Aksi</th></tr></thead><tbody>` +
-        d.opdList.map(o => `<tr><td class="fw-bold">${esc(o.id_opd)}</td><td>${esc(o.nama_opd)}</td><td>${esc(o.nama_koordinator_aktif)}</td><td><span class="mono-serial">${esc(o.nip_koordinator)}</span></td><td class="text-end"><button class="btn-soft btn-sm" onclick="window.openMasterEdit('opd','${esc(o.id_opd)}')">Edit</button></td></tr>`).join('') + `</tbody></table>`;
+        d.opdList.map(o => `<tr><td class="fw-bold">${esc(o.id_opd)}</td><td>${esc(o.nama_opd)}</td><td>${esc(o.nama_koordinator_aktif)}</td><td><span class="mono-serial">${esc(o.nip_koordinator)}</span></td><td class="text-end"><div class="d-inline-flex gap-1"><button class="btn-soft btn-sm" onclick="window.openMasterEdit('opd','${esc(o.id_opd)}')"><i class="bi bi-pencil"></i> Edit</button><button class="btn-soft btn-soft-danger btn-sm" onclick="window.deleteMasterItem('opd','${esc(o.id_opd)}','${esc(o.nama_opd)}')" title="Hapus OPD & Koordinator"><i class="bi bi-trash"></i> Hapus</button></div></td></tr>`).join('') + `</tbody></table>`;
     } else {
       box.innerHTML = `<table class="data-table"><thead><tr><th>ID</th><th>Peran</th><th>Nama Pejabat</th><th>NIP</th><th class="text-end">Aksi</th></tr></thead><tbody>` +
-        d.pejabatList.map(p => `<tr><td class="fw-bold">${esc(p.id_pejabat)}</td><td>${esc(p.peran_penandatangan)}</td><td>${esc(p.nama_pejabat)}</td><td><span class="mono-serial">${esc(p.nip)}</span></td><td class="text-end"><button class="btn-soft btn-sm" onclick="window.openMasterEdit('pejabat','${esc(p.id_pejabat)}')">Edit</button></td></tr>`).join('') + `</tbody></table>`;
+        d.pejabatList.map(p => `<tr><td class="fw-bold">${esc(p.id_pejabat)}</td><td>${esc(p.peran_penandatangan)}</td><td>${esc(p.nama_pejabat)}</td><td><span class="mono-serial">${esc(p.nip)}</span></td><td class="text-end"><div class="d-inline-flex gap-1"><button class="btn-soft btn-sm" onclick="window.openMasterEdit('pejabat','${esc(p.id_pejabat)}')"><i class="bi bi-pencil"></i> Edit</button><button class="btn-soft btn-soft-danger btn-sm" onclick="window.deleteMasterItem('pejabat','${esc(p.id_pejabat)}','${esc(p.nama_pejabat)}')" title="Hapus Pejabat"><i class="bi bi-trash"></i> Hapus</button></div></td></tr>`).join('') + `</tbody></table>`;
     }
   }
+
+  window.deleteMasterItem = async function (tab, id, label) {
+    const typeName = tab === 'karcis' ? 'jenis karcis' : (tab === 'opd' ? 'OPD & koordinator' : 'pejabat penanda tangan');
+    if (!confirm(`Yakin ingin menghapus ${typeName} "${label}" (${id})?`)) return;
+    if (tab === 'karcis') {
+      await runMutation('master.deleteKarcis', { kode_benda: id });
+    } else if (tab === 'opd') {
+      await runMutation('master.deleteOPD', { id_opd: id });
+    } else {
+      await runMutation('master.deletePejabat', { id_pejabat: id });
+    }
+  };
 
   window.openMasterEdit = function (tab, id) {
     STATE.masterTab = tab;
